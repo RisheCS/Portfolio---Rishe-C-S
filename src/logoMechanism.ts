@@ -185,6 +185,7 @@ export function createLogoEngine(host: HTMLElement, theme: Theme): LogoEngine {
     progress = reduced ? target : Math.max(0, Math.min(1, progress + Math.sign(target - progress) * dt / 1350))
     if (Math.abs(progress - target) < .001) progress = target
     const deploy = smooth(progress)
+    logo.scale.setScalar(.77 + .23 * deploy)
     fragments.forEach((mesh, index) => {
       const destination = mesh.userData.kind === 'letter'
         ? [-3 + original[index].x * .085, -8 + original[index].y * .085, 10, .085, -.35]
