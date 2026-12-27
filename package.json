@@ -1,0 +1,32 @@
+{
+  "name": "rishe-portfolio",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "assistant:index": "node scripts/build-assistant-index.mjs",
+    "assistant:test": "node scripts/test-assistant.mjs"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "3.8.1",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^4.5.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  },
+  "overrides": {
+    "sharp": "0.35.6",
+    "tar": "8.2.1"
+  }
+}
