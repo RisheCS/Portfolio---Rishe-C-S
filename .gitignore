@@ -5,3 +5,5 @@ dist/
 .npm-cache/
 .cache/
 *.tsbuildinfo
+
+*.log
