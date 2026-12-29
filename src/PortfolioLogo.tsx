@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { logoDesign } from './logoDesign'
 import type { Theme } from './themes'
 import type { LogoEngine } from './logoMechanism'
 
@@ -39,14 +38,12 @@ export function PortfolioLogo({ theme }: { theme: Theme }) {
   }
 
   return (
-    <button type="button" className="logo-button" aria-label={transformed ? 'Transform robot into RS logo' : 'Transform RS logo into robot'}
+    <button type="button" className="logo-button" aria-label={transformed ? 'Transform robot back into portrait' : 'Transform portrait into robot'}
       aria-pressed={transformed}
       onPointerEnter={event => { if (event.pointerType === 'mouse') toggle() }}
       onClick={event => { if (event.detail === 0 || window.matchMedia('(hover: none)').matches) toggle() }}>
       <span className="logo-canvas" ref={host} aria-hidden="true" />
-      {!ready && <svg className="logo-fallback" viewBox="0 0 124 84" aria-hidden="true">
-        {logoDesign.map(({ path, kind }, i) => <path key={i} d={path} fill={kind === 'letter' ? '#d2e2fa' : 'currentColor'} />)}
-      </svg>}
+      <img className={`logo-portrait${transformed ? ' transformed' : ''}`} src={`${import.meta.env.BASE_URL}rishe-portrait.png`} alt="" aria-hidden="true" />
     </button>
   )
 }

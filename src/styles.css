@@ -86,11 +86,13 @@ svg { flex-shrink: 0; }
 .header-inner { height: 76px; display: flex; align-items: center; gap: 22px; }
 .brand { display: inline-flex; align-items: center; gap: 11px; font-size: 21px; letter-spacing: -.06em; font-weight: 750; white-space: nowrap; margin-right: auto; }
 .brand b { color: var(--accent); }
-.logo-button { position: relative; width: 80px; height: 53px; flex: 0 0 80px; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent) 15%, var(--bg)), color-mix(in srgb, var(--bg) 80%, black) 76%); color: var(--accent); display: grid; place-items: center; }
-:root:is([data-theme="light"], [data-theme="ocean"], [data-theme="terracotta"]) .logo-button { background: transparent; box-shadow: none; border-radius: 0; }
+.logo-button { position: relative; width: 58px; height: 58px; flex: 0 0 58px; padding: 2px; border: 1px solid color-mix(in srgb, var(--accent) 65%, transparent); border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--accent) 10%, var(--bg)); color: var(--accent); display: grid; place-items: center; box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 20%, transparent); }
+:root:is([data-theme="light"], [data-theme="ocean"], [data-theme="terracotta"]) .logo-button { background: color-mix(in srgb, var(--accent) 7%, white); border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 15%, transparent); }
 .logo-canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 84px; height: 57px; pointer-events: none; }
 .logo-canvas canvas { display: block; width: 84px; height: 57px; }
 .logo-fallback { position: absolute; width: 84px; height: 57px; transform: scale(.77); pointer-events: none; }
+.logo-portrait { position: absolute; z-index: 1; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); border-radius: 7px; object-fit: cover; object-position: center 14%; transition: opacity 1.35s ease; pointer-events: none; }
+.logo-portrait.transformed { opacity: 0; }
 .navigation { display: flex; align-items: center; gap: clamp(18px, 2vw, 38px); color: var(--muted); font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .07em; }
 .navigation > a { position: relative; padding: 29px 0; transition: color .18s; }
 .navigation > a:hover, .navigation > a.active, .nav-contact[aria-current] { color: var(--accent); }

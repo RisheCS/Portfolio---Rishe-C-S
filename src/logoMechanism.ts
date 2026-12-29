@@ -196,7 +196,9 @@ export function createLogoEngine(host: HTMLElement, theme: Theme): LogoEngine {
       mesh.rotation.z = destination[4] * deploy
       mesh.rotation.y = Math.sin(deploy * Math.PI) * (index % 2 ? -1.4 : 1.4)
     })
-    logo.visible = deploy < .995 || !artReady
+    // The portrait is the resting state in the DOM. Keep the old RS meshes out
+    // of the transition; the existing timing and robot deployment stay intact.
+    logo.visible = false
     robot.visible = artReady && deploy > .01
     robot.scale.setScalar(Math.max(.001, deploy))
     robot.rotation.y = (1 - deploy) * .8
