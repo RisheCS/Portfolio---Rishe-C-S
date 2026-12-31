@@ -1,3 +1,4 @@
+import { RobotBlinkEyes } from './RobotBlinkEyes'
 export function IronRobot() {
   const arm = <>
     <circle cx="108" cy="199" r="16" fill="url(#iron-joint)" stroke="#e3a54f" strokeWidth="2" />
@@ -65,9 +66,9 @@ export function IronRobot() {
         <path d="m138 92 18 6 9 15-18-5-19 2Zm74 0-18 6-9 15 18-5 19 2Z" fill="#f7d580" stroke="#a96b34" strokeWidth="1.5" />
         <path d="m124 114 20-4 20 7-6 13-24-3Zm102 0-20-4-20 7 6 13 24-3Z" fill="url(#iron-joint)" stroke="#734529" strokeWidth="2" />
         <g className="robot-eye-track">
-          <g className="robot-eyes" fill="#a1f5ff">
+          <RobotBlinkEyes fill="#a1f5ff">
             <path d="m129 116 15-2 16 5-5 5-20-2Zm92 0-15-2-16 5 5 5 20-2Z" />
-          </g>
+          </RobotBlinkEyes>
         </g>
         <path d="m164 117 11-10 11 10-5 17-6 5-6-5Z" fill="url(#iron-gold)" stroke="#a45e2d" strokeWidth="1.5" />
         <path d="m124 134 16 8 10 17-15-8Zm102 0-16 8-10 17 15-8Z" fill="#a65d30" />

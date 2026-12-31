@@ -1,21 +1,117 @@
-import { useRef, useState, type PointerEvent } from 'react'
+import { RobotBlinkEyes } from './RobotBlinkEyes'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { RobotVariant } from './RobotVariant'
 import { IronRobot } from './IronRobot'
+import { AuricRobot3D } from './AuricRobot3D'
 import type { Theme } from './themes'
 import type { AssistantState } from './assistant/types'
 
 type RobotMode = 'idle' | 'wave'
 
-export function RobotCompanion({ theme, assistantState, onOpen }: { theme: Theme; assistantState: AssistantState; onOpen: () => void }) {
+export function RobotCompanion({ theme, assistantState, assistantOpen = false, skipFlight = false, onOpen }: { theme: Theme; assistantState: AssistantState; assistantOpen?: boolean; skipFlight?: boolean; onOpen: () => void }) {
   const stage = useRef<HTMLDivElement>(null)
   const [mode, setMode] = useState<RobotMode>('idle')
+  const [look, setLook] = useState({ x: 0, y: 0, tilt: 0 })
+  const flightDirRef = useRef({ dx: -1, dy: 0 })
 
-  function enter(event: PointerEvent<SVGPathElement>) {
+  useEffect(() => {
+    const scene = stage.current?.querySelector<HTMLElement>('.robot-scene')
+    if (!scene) return
+    let frame = 0
+    let dirRaf = 0
+
+    if (assistantOpen && !skipFlight) {
+      const origin = scene.getBoundingClientRect()
+      frame = requestAnimationFrame(() => {
+        const panel = document.querySelector<HTMLElement>('.assistant-panel')
+        if (!panel) return
+        const destination = panel.getBoundingClientRect()
+        const width = origin.width
+        const height = origin.height
+        const fromX = origin.left
+        const fromY = origin.top
+        // Fly the hero robot completely behind the popup so the Lottie peek
+        // becomes the only robot visible once the arrival finishes.
+        const toX = destination.left + 18
+        const toY = destination.top + 12
+        scene.style.position = 'fixed'
+        scene.style.left = `${fromX}px`
+        scene.style.top = `${fromY}px`
+        scene.style.width = `${width}px`
+        scene.style.height = `${height}px`
+        scene.style.transformOrigin = 'top left'
+        scene.style.zIndex = '49'
+        scene.style.pointerEvents = 'none'
+
+        // Exact green-line loop path: left-down across hero -> loop up-left over title -> down past buttons -> wide sweep right -> up into chatbot
+        const spanX = Math.max(320, fromX - Math.max(36, innerWidth * 0.06))
+        const leftEdge = Math.max(24, fromX - spanX)
+        const pts = [
+          { x: fromX, y: fromY },
+          { x: fromX - spanX * 0.42, y: fromY + 70 },
+          { x: leftEdge + spanX * 0.14, y: Math.max(28, fromY - 65) },
+          { x: leftEdge, y: fromY + 115 },
+          { x: fromX - spanX * 0.38, y: Math.min(innerHeight - height * 0.55, toY + 150) },
+          { x: toX, y: toY },
+        ]
+        // Catmull-Rom spline sampling
+        const sample = (t: number) => {
+          const segs = pts.length - 1
+          const scaled = Math.max(0, Math.min(segs - 0.0001, t * segs))
+          const i = Math.floor(scaled)
+          const u = scaled - i
+          const p0 = pts[Math.max(0, i - 1)]
+          const p1 = pts[i]
+          const p2 = pts[Math.min(segs, i + 1)]
+          const p3 = pts[Math.min(segs, i + 2)]
+          const u2 = u * u, u3 = u2 * u
+          const interp = (a: number, b: number, c: number, d: number) =>
+            0.5 * ((2 * b) + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (-a + 3 * b - 3 * c + d) * u3)
+          return { x: interp(p0.x, p1.x, p2.x, p3.x), y: interp(p0.y, p1.y, p2.y, p3.y) }
+        }
+        const ease = (t: number) => t * t * (3 - 2 * t)
+
+        const STEPS = 64
+        const frames = Array.from({ length: STEPS + 1 }, (_, i) => {
+          const u = ease(i / STEPS)
+          const pos = sample(u)
+          return { transform: `translate(${pos.x - fromX}px, ${pos.y - fromY}px) scale(${0.78 - u * 0.34})` }
+        })
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          scene.style.transform = frames.at(-1)!.transform
+        } else {
+          const duration = 3800
+          scene.animate(frames, { duration, easing: 'linear', fill: 'forwards' })
+          const start = performance.now()
+          const updateDir = (now: number) => {
+            const p = ease(Math.min(1, (now - start) / duration))
+            const a = sample(Math.max(0, p - 0.015))
+            const b = sample(Math.min(1, p + 0.015))
+            const dx = b.x - a.x
+            const dy = b.y - a.y
+            const len = Math.hypot(dx, dy) || 1
+            flightDirRef.current = { dx: dx / len, dy: dy / len }
+            if (now - start < duration) dirRaf = requestAnimationFrame(updateDir)
+          }
+          dirRaf = requestAnimationFrame(updateDir)
+        }
+      })
+    } else if (scene.style.position === 'fixed') {
+      scene.getAnimations().forEach(animation => animation.cancel())
+      scene.style.cssText = ''
+    }
+    return () => {
+      cancelAnimationFrame(frame)
+      cancelAnimationFrame(dirRaf)
+    }
+  }, [assistantOpen, skipFlight])
+
+  function enter(event: PointerEvent<Element>) {
     if (event.pointerType === 'touch') return
     setMode('wave')
   }
 
-  function move(event: PointerEvent<SVGPathElement>) {
+  function move(event: PointerEvent<Element>) {
     if (event.pointerType === 'touch' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const el = stage.current
     if (!el) return
@@ -25,6 +121,7 @@ export function RobotCompanion({ theme, assistantState, onOpen }: { theme: Theme
     el.style.setProperty('--look-x', `${dx * 6}px`)
     el.style.setProperty('--look-y', `${dy * 5}px`)
     el.style.setProperty('--head-tilt', `${dx * 7}deg`)
+    setLook({ x: dx, y: dy, tilt: dx * 7 })
   }
 
   function leave() {
@@ -32,11 +129,32 @@ export function RobotCompanion({ theme, assistantState, onOpen }: { theme: Theme
     stage.current?.style.removeProperty('--look-x')
     stage.current?.style.removeProperty('--look-y')
     stage.current?.style.removeProperty('--head-tilt')
+    setLook({ x: 0, y: 0, tilt: 0 })
   }
 
-  return <div ref={stage} data-robot-theme={theme} data-assistant-state={assistantState} className={`robot-stage mode-${mode}`}>
-    <div className="robot-scene" aria-hidden="true">
+  const is3dRobot = theme === 'auric' || theme === 'obsidian'
+
+  return <div ref={stage} data-robot-theme={theme} data-assistant-state={assistantState} data-assistant-open={assistantOpen} className={`robot-stage mode-${mode}`}>
+    <div
+      className="robot-scene"
+      aria-hidden={!is3dRobot ? true : undefined}
+      onPointerEnter={is3dRobot ? enter : undefined}
+      onPointerMove={is3dRobot ? move : undefined}
+      onPointerLeave={is3dRobot ? leave : undefined}
+      onPointerCancel={is3dRobot ? leave : undefined}
+    >
       <span className="robot-greeting">Hello!</span>
+      {is3dRobot ? (
+        <AuricRobot3D
+          finish={theme === 'obsidian' ? 'obsidian' : 'pearl'}
+          flying={assistantOpen && !skipFlight}
+          flightDirRef={flightDirRef}
+          waving={mode === 'wave'}
+          assistantState={assistantState}
+          look={look}
+          onOpen={onOpen}
+        />
+      ) : (
       <svg className="robot-art" viewBox="0 0 360 370" fill="none">
         <defs>
           <linearGradient id="robot-shell" x1="0" y1="0" x2="1" y2="1">
@@ -109,10 +227,10 @@ export function RobotCompanion({ theme, assistantState, onOpen }: { theme: Theme
             <path d="M108 119q1-18 25-23 42-8 84 0 23 5 25 23l-3 19q-5 19-28 21-36 5-72 0-25-2-29-22Z" fill="url(#robot-glass)" stroke="#4a6c82" strokeWidth="3" />
             <path d="M119 110q20-13 47-12" stroke="#b9e8f5" strokeOpacity=".3" strokeWidth="3" strokeLinecap="round" />
             <g className="robot-eye-track">
-              <g className="robot-eyes" fill="#75f8e3">
+              <RobotBlinkEyes fill="#75f8e3">
                 <g filter="url(#robot-eye-glow)" opacity=".8"><rect x="132" y="117" width="21" height="12" rx="6" /><rect x="196" y="117" width="21" height="12" rx="6" /></g>
                 <rect x="132" y="117" width="21" height="12" rx="6" /><rect x="196" y="117" width="21" height="12" rx="6" />
-              </g>
+              </RobotBlinkEyes>
             </g>
             <path className="robot-mouth-rest" d="M163 142q12 7 24 0" stroke="#66e5d0" strokeWidth="2.5" strokeLinecap="round" />
             <g className="robot-speaking-mouth">
@@ -135,6 +253,7 @@ export function RobotCompanion({ theme, assistantState, onOpen }: { theme: Theme
           onClick={onOpen}
         />
       </svg>
+      )}
     </div>
     <button className="robot-assistant-trigger" type="button" onClick={onOpen}>
       <span className="assistant-status-dot" /> Ask Rishe’s robot

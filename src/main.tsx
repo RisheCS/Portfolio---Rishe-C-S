@@ -8,6 +8,8 @@ import { usePortfolioMotion } from './usePortfolioMotion'
 import { transitionTheme, type Theme } from './themeTransition'
 import { RobotCompanion } from './RobotCompanion'
 import { AssistantPanel } from './assistant/AssistantPanel'
+import { RobotPeek } from './assistant/RobotPeek'
+import { RobotDock } from './assistant/RobotDock'
 import type { AssistantState } from './assistant/types'
 import { StarkFlight } from './StarkFlight'
 import { ThemePicker } from './ThemePicker'
@@ -66,27 +68,27 @@ function Header({ theme, onThemeChange }: { theme: Theme; onThemeChange: (theme:
   )
 }
 
-function Hero({ theme, onPlay, onAssistant, assistantState }: { theme: Theme; onPlay: () => void; onAssistant: () => void; assistantState: AssistantState }) {
+function Hero({ theme, onPlay, onAssistant, assistantState, assistantOpen, skipFlight }: { theme: Theme; onPlay: () => void; onAssistant: () => void; assistantState: AssistantState; assistantOpen: boolean; skipFlight: boolean }) {
   return (
     <section className="hero" id="home">
       <div className="container hero-inner">
         <div className="hero-copy">
-        <div className="eyebrow"><span className="status-dot" /> Software developer · Tamil Nadu, India</div>
-        <h1><span className="hero-name">Hi, I’m Rishe C S.</span><span className="hero-role">Full-Stack Developer.</span></h1>
-        <p className="hero-description">I build reliable web applications, REST APIs and AI-integrated experiences with .NET, React and PostgreSQL.</p>
-        <div className="hero-actions">
-          <a className="button primary" href="#projects">View work <Icon name="arrow" size={19} /></a>
-          <a className="button secondary" href="#contact">Let’s talk <Icon name="mail" size={18} /></a>
-          <a className="button secondary" href="./rishe-cs-resume.pdf" target="_blank" rel="noreferrer">View CV <Icon name="diagonal" size={17} /></a>
-          <button className="button secondary" type="button" onClick={onPlay}><Icon name="spark" size={17} /> Play flight</button>
+          <div className="eyebrow"><span className="status-dot" /> Software developer · Tamil Nadu, India</div>
+          <h1><span className="hero-name">Hi, I’m Rishe C S.</span><span className="hero-role">Full-Stack Developer.</span></h1>
+          <p className="hero-description">I build reliable web applications, REST APIs and AI-integrated experiences with .NET, React and PostgreSQL.</p>
+          <div className="hero-actions">
+            <a className="button primary" href="#projects">View work <Icon name="arrow" size={19} /></a>
+            <a className="button secondary" href="#contact">Let’s talk <Icon name="mail" size={18} /></a>
+            <a className="button secondary" href="./rishe-cs-resume.pdf" target="_blank" rel="noreferrer">View CV <Icon name="diagonal" size={17} /></a>
+            <button className="button secondary" type="button" onClick={onPlay}><Icon name="spark" size={17} /> Play flight</button>
+          </div>
+          <div className="hero-socials">
+            <span>Find me on</span>
+            <a href={profile.github} target="_blank" rel="noreferrer" aria-label="GitHub"><Icon name="github" size={19} /></a>
+            <a href={profile.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn"><Icon name="linkedin" size={18} /></a>
+          </div>
         </div>
-        <div className="hero-socials">
-          <span>Find me on</span>
-          <a href={profile.github} target="_blank" rel="noreferrer" aria-label="GitHub"><Icon name="github" size={19} /></a>
-          <a href={profile.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn"><Icon name="linkedin" size={18} /></a>
-        </div>
-      </div>
-      <RobotCompanion theme={theme} assistantState={assistantState} onOpen={onAssistant} />
+        <RobotCompanion theme={theme} assistantState={assistantState} assistantOpen={assistantOpen} skipFlight={skipFlight} onOpen={onAssistant} />
       </div>
     </section>
   )
@@ -119,7 +121,7 @@ function ProjectArt({ type }: { type: string }) {
       {type === 'forecast' && <>
         <path d="M86 106h151M98 102V33" stroke="currentColor" strokeWidth="1.5" opacity=".6" />
         <path d="M110 91 139 76 159 83 185 53 202 60 231 33" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        {[ [110,91],[139,76],[159,83],[185,53],[202,60],[231,33] ].map(([x,y]) => <circle key={x} cx={x} cy={y} r="4" fill="currentColor" />)}
+        {[[110, 91], [139, 76], [159, 83], [185, 53], [202, 60], [231, 33]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="4" fill="currentColor" />)}
         <path d="M119 103v-7m21 7V86m20 17V91m25 12V65m18 38V71m27 32V46" stroke="currentColor" strokeWidth="7" opacity=".25" />
       </>}
       {type === 'shield' && <>
@@ -242,7 +244,27 @@ function App() {
   usePortfolioMotion()
   const [gameOpen, setGameOpen] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
+  const [openSource, setOpenSource] = useState<'hero' | 'dock'>('hero')
   const [assistantState, setAssistantState] = useState<AssistantState>('idle')
+  const [panelReady, setPanelReady] = useState(false)
+  const [peekReady, setPeekReady] = useState(false)
+  useEffect(() => {
+    if (!assistantOpen) { setPanelReady(false); setPeekReady(false); return }
+    if (openSource === 'dock' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setPanelReady(true)
+      setPeekReady(true)
+      return
+    }
+    setPanelReady(false)
+    setPeekReady(false)
+    // Show chatbot when flying robot reaches the green/yellow intersection (~67% of 3800ms)
+    const panelTimer = window.setTimeout(() => setPanelReady(true), 2550)
+    const peekTimer = window.setTimeout(() => setPeekReady(true), 3850)
+    return () => {
+      window.clearTimeout(panelTimer)
+      window.clearTimeout(peekTimer)
+    }
+  }, [assistantOpen, openSource])
   const [theme, setTheme] = useState<Theme>(() => {
     try {
       const saved = localStorage.getItem('portfolio-theme')
@@ -262,7 +284,23 @@ function App() {
       flushSync(() => setTheme(next))
     })
   }
-  return <><a className="skip-link" href="#main">Skip to content</a><div id="top" /><Header theme={theme} onThemeChange={changeTheme} /><main id="main"><Hero theme={theme} onPlay={() => { setAssistantOpen(false); setGameOpen(true) }} onAssistant={() => setAssistantOpen(true)} assistantState={assistantState} /><div className="container sections"><About /><Projects /><Experience /><Education /><Contact onPlay={() => { setAssistantOpen(false); setGameOpen(true) }} /></div></main><footer className="footer"><div className="container footer-inner"><span>© {new Date().getFullYear()} Rishe C S</span><a href="#top">Back to top ↑</a></div></footer>{assistantOpen && <AssistantPanel state={assistantState} onClose={() => setAssistantOpen(false)} onState={setAssistantState} />}{gameOpen && <StarkFlight onClose={() => setGameOpen(false)} />}</>
+  return <>
+    <a className="skip-link" href="#main">Skip to content</a><div id="top" />
+    <Header theme={theme} onThemeChange={changeTheme} />
+    <main id="main">
+      <Hero theme={theme} onPlay={() => { setAssistantOpen(false); setGameOpen(true) }} onAssistant={() => { setOpenSource('hero'); setAssistantOpen(true) }} assistantState={assistantState} assistantOpen={assistantOpen} skipFlight={openSource === 'dock'} />
+      <div className="container sections"><About /><Projects /><Experience /><Education /><Contact onPlay={() => { setAssistantOpen(false); setGameOpen(true) }} /></div>
+    </main>
+    <footer className="footer"><div className="container footer-inner"><span>© {new Date().getFullYear()} Rishe C S</span><a href="#top">Back to top ↑</a></div></footer>
+    {!assistantOpen && !gameOpen && <RobotDock theme={theme} hidden={assistantOpen || gameOpen} onOpen={() => { setOpenSource('dock'); setAssistantOpen(true) }} />}
+    {assistantOpen && <>
+      {peekReady && <RobotPeek speaking={assistantState === 'speaking'} theme={theme} />}
+      <div className={`assistant-panel-wrap${panelReady ? ' is-ready' : ''}`}>
+        <AssistantPanel state={assistantState} onClose={() => setAssistantOpen(false)} onState={setAssistantState} />
+      </div>
+    </>}
+    {gameOpen && <StarkFlight onClose={() => setGameOpen(false)} />}
+  </>
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

@@ -2,14 +2,27 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Icon } from '../Icons'
 import { retrieve, type AssistantAnswer } from './retrieval'
 import { getRecognition, type BrowserRecognition } from './speech'
+import { ReplyText, replyForSpeech } from './ReplyText'
 import type { AssistantState } from './types'
 import './assistant.css'
 
 type Message = { role: 'user'; text: string } | { role: 'assistant'; answer: AssistantAnswer }
-const suggestions = ['What are Rishe’s skills?', 'Tell me about his projects', 'What is his work experience?']
+const suggestions = ['What are your skills?', 'Tell me about your projects', 'What is your work experience?']
 const welcome: AssistantAnswer = {
-  text: 'Hi! I’m Rishe’s portfolio assistant. Ask me about his skills, projects, experience or contact details.',
+  text: 'Hi! I’m Rishe’s portfolio assistant. Ask me about his skills, projects, career or contact details, and I’ll answer from his perspective.',
   sources: [],
+}
+
+function firstPersonFallback(text: string) {
+  return text
+    .replace(/Rishe’s /g, 'My ')
+    .replace(/Rishe's /g, 'My ')
+    .replace(/Rishe C S is a /g, 'I’m a ')
+    .replace(/\. He works /g, '. I work ')
+    .replace(/Contact Rishe at /g, 'Contact me at ')
+    .replace(/His GitHub is /g, 'My GitHub is ')
+    .replace(/ and LinkedIn is /g, ' and my LinkedIn is ')
+    .replace(/the portfolio contact form/g, 'my portfolio contact form')
 }
 
 export function AssistantPanel({ onClose, onState, state }: { onClose: () => void; onState: (state: AssistantState) => void; state: AssistantState }) {
@@ -24,6 +37,7 @@ export function AssistantPanel({ onClose, onState, state }: { onClose: () => voi
   const recognition = useRef<BrowserRecognition | null>(null)
   const active = useRef(true)
   const searching = useRef(false)
+  const request = useRef<AbortController | null>(null)
   const voiceEnabled = useRef(false)
   const close = useRef(onClose)
   close.current = onClose
@@ -36,6 +50,7 @@ export function AssistantPanel({ onClose, onState, state }: { onClose: () => voi
     window.addEventListener('keydown', key)
     return () => {
       active.current = false
+      request.current?.abort()
       if (recognition.current) { recognition.current.onend = null; recognition.current.onerror = null; recognition.current.onresult = null; recognition.current.abort(); recognition.current = null }
       if ('speechSynthesis' in window) window.speechSynthesis.cancel()
       window.removeEventListener('keydown', key)
@@ -48,7 +63,7 @@ export function AssistantPanel({ onClose, onState, state }: { onClose: () => voi
   function speak(text: string) {
     if (!voiceEnabled.current || !('speechSynthesis' in window)) return
     window.speechSynthesis.cancel()
-    const utterance = new SpeechSynthesisUtterance(text)
+    const utterance = new SpeechSynthesisUtterance(replyForSpeech(text))
     utterance.lang = 'en-IN'
     utterance.onstart = () => { if (active.current) onState('speaking') }
     const done = () => { if (active.current) onState('idle') }
@@ -70,22 +85,63 @@ export function AssistantPanel({ onClose, onState, state }: { onClose: () => voi
     if ('speechSynthesis' in window) window.speechSynthesis.cancel()
     setNotice(''); setDraft(''); setBusy(true); onState('searching')
     setMessages(prev => [...prev, { role: 'user', text: question }])
-    let vector: number[] | undefined
-    // A slow or unavailable model never blocks the keyword fallback indefinitely.
-    let timer: ReturnType<typeof setTimeout> | undefined
+    let streamed = false
+    const controller = new AbortController()
+    request.current = controller
     try {
-      vector = await Promise.race([
-        import('./semantic').then(m => m.embedQuestion(question)),
-        new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), 8000) }),
-      ])
-    } catch { /* Keyword retrieval remains available offline. */ }
-    finally { if (timer) clearTimeout(timer) }
-    if (!active.current) { searching.current = false; return }
-    const answer = retrieve(question, vector)
-    setMessages(prev => [...prev, { role: 'assistant', answer }])
-    setBusy(false); searching.current = false; onState('idle')
-    if (!vector) setNotice('Using keyword search while semantic search is unavailable or loading.')
-    speak(answer.text)
+      const response = await fetch('/api/chat', {
+        method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, history: messages.slice(1).slice(-6).map(message => ({ role: message.role, text: message.role === 'user' ? message.text : message.answer.text })) }),
+      })
+      if (!response.ok || !response.body) throw new Error('Chat API unavailable')
+      const encodedSources = response.headers.get('X-Assistant-Sources') || ''
+      const candidates = encodedSources ? JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(encodedSources), char => char.charCodeAt(0)))) as AssistantAnswer['sources'] : []
+      setMessages(prev => [...prev, { role: 'assistant', answer: { text: '', sources: [] } }])
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+      let buffer = '', fullText = ''
+      while (true) {
+        const { value: chunk, done } = await reader.read()
+        if (done) break
+        buffer += chunk
+        const events = buffer.split('\n\n'); buffer = events.pop() || ''
+        for (const event of events) {
+          const line = event.split('\n').find(item => item.startsWith('data: '))
+          if (line === 'data: [ERROR]') throw new Error('Stream interrupted')
+          if (!line || line === 'data: [DONE]') continue
+          const item = JSON.parse(line.slice(6)) as { text?: string }
+          if (!item.text) continue
+          fullText += item.text; streamed = true
+          const display = fullText.replace(/\[S\d+\]/g, '').replace(/\[S?\d*$/, '').trimEnd()
+          setMessages(prev => { const next = [...prev]; const last = next[next.length - 1]; if (last?.role === 'assistant') next[next.length - 1] = { role: 'assistant', answer: { ...last.answer, text: display } }; return next })
+        }
+      }
+      if (!streamed) throw new Error('Empty assistant response')
+      const cited = [...new Set([...fullText.matchAll(/\[S(\d+)\]/g)].map(match => Number(match[1]) - 1))]
+      const sources = cited.map(index => candidates[index]).filter(Boolean)
+      const display = fullText.replace(/\[S\d+\]/g, '').replace(/ +([.,;:!?])/g, '$1').trim()
+      if (!display) throw new Error('Empty assistant response')
+      if (active.current) {
+        setMessages(prev => { const next = [...prev]; const last = next[next.length - 1]; if (last?.role === 'assistant') next[next.length - 1] = { role: 'assistant', answer: { text: display, sources } }; return next })
+        speak(display)
+      }
+    } catch {
+      if (!active.current) { searching.current = false; return }
+      const previousUser = [...messages].reverse().find(message => message.role === 'user')
+      const contextual = /^(yes|sure|okay|ok|please|more|tell me more|explain more|go on|continue)[.!? ]*$/i.test(question)
+      const answer = retrieve(contextual && previousUser?.role === 'user' ? previousUser.text : question)
+      answer.text = firstPersonFallback(answer.text)
+      setMessages(prev => {
+        const next = [...prev]
+        if (next[next.length - 1]?.role === 'assistant') next.pop()
+        return [...next, { role: 'assistant', answer }]
+      })
+      setNotice('AI replies are unavailable right now. Showing the portfolio search result instead.')
+      speak(answer.text)
+    } finally {
+      if (request.current === controller) request.current = null
+      if (active.current) { setBusy(false); onState('idle') }
+      searching.current = false
+    }
   }
   function toggleMic() {
     if (listening) { stopListening(); return }
@@ -132,14 +188,14 @@ export function AssistantPanel({ onClose, onState, state }: { onClose: () => voi
 
   return <section className="assistant-panel" data-assistant-state={state} role="dialog" aria-modal="false" aria-label="Rishe’s robot assistant">
     <header className="assistant-header">
-      <div className="assistant-avatar" aria-hidden="true"><i /><i /><span className="assistant-avatar-mouth" /></div>
+      <div className="assistant-avatar" aria-hidden="true"><i /><i /></div>
       <div><span className="assistant-eyebrow">{state === 'speaking' ? 'ROBOT SPEAKING' : 'PORTFOLIO ASSISTANT'}</span><h2>Rishe’s Robot</h2></div>
       <button type="button" className="assistant-icon" onClick={onClose} aria-label="Close assistant"><Icon name="close" size={18} /></button>
     </header>
     <div className="assistant-messages" role="log" aria-live="polite" aria-relevant="additions">
       {messages.map((message, i) => <div key={i} className={`assistant-message ${message.role}`}>
         <span className="assistant-author">{message.role === 'user' ? 'You' : 'Robot'}</span>
-        <p>{message.role === 'user' ? message.text : message.answer.text}</p>
+        {message.role === 'user' ? <p>{message.text}</p> : <ReplyText text={message.answer.text} />}
         {message.role === 'assistant' && message.answer.sources.length > 0 && <div className="assistant-sources">
           {message.answer.sources.map(source => <a key={source.title} href={source.href}
             {...(source.href.endsWith('.pdf') ? { target: '_blank', rel: 'noreferrer' } : { onClick: onClose })}>{source.title} ↗</a>)}
@@ -161,7 +217,7 @@ export function AssistantPanel({ onClose, onState, state }: { onClose: () => voi
         <button type="button" onClick={toggleMic} disabled={busy} aria-pressed={listening}>{listening ? 'Stop listening' : '🎙 Voice input'}</button>
         <button type="button" onClick={toggleVoice} aria-pressed={voice}>Spoken replies {voice ? 'on' : 'off'}</button>
       </div>
-      <p className="assistant-privacy">Microphone is opt-in. Your browser may use an online speech service. Semantic search loads a local model on first use (about 45 MB).</p>
+      <p className="assistant-privacy">AI replies send your question and recent chat to Google Gemini. Microphone is opt-in and may use an online speech service.</p>
     </form>
   </section>
 }

@@ -7,6 +7,8 @@ export const themes = [
   { id: 'ocean', name: 'Ocean', color: '#126697', background: '#eaf5fb' },
   { id: 'terracotta', name: 'Terracotta', color: '#a44729', background: '#fbf0e6' },
   { id: 'iron', name: 'Iron Man', color: '#ffca68', background: '#180d10' },
+  { id: 'auric', name: 'Pearl Dark Gold', color: '#f5be4f', background: '#0a0b10' },
+  { id: 'obsidian', name: 'Obsidian Light Gold', color: '#b87710', background: '#f7f5f0' },
 ] as const
 
 export type Theme = typeof themes[number]['id']

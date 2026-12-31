@@ -7,7 +7,7 @@ export type LogoEngine = { setRobot: (value: boolean, immediate?: boolean) => vo
 
 export function createLogoEngine(host: HTMLElement, theme: Theme): LogoEngine {
   let currentTheme = theme
-  const isLightTheme = (value: Theme) => ['light', 'ocean', 'terracotta'].includes(value)
+  const isLightTheme = (value: Theme) => ['light', 'ocean', 'terracotta', 'obsidian'].includes(value)
   const color = new THREE.Color(themes.find(item => item.id === theme)!.color)
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))

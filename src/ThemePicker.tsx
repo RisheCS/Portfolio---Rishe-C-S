@@ -31,7 +31,7 @@ export function ThemePicker({ theme, onChange }: { theme: Theme; onChange: (them
     </button>
     {open && <div id="theme-options" className="theme-options" aria-label="Color themes">
       <p>Color theme</p>
-      {themes.map(option => <button type="button" key={option.id} aria-pressed={theme === option.id} onClick={() => {
+      {themes.filter(option => option.id === 'auric' || option.id === 'obsidian').map(option => <button type="button" key={option.id} aria-pressed={theme === option.id} onClick={() => {
         setOpen(false)
         trigger.current?.focus()
         if (option.id !== theme && trigger.current) onChange(option.id, trigger.current.getBoundingClientRect())

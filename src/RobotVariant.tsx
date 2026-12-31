@@ -1,6 +1,7 @@
+import { RobotBlinkEyes } from './RobotBlinkEyes'
 import type { Theme } from './themes'
 
-type Variant = Exclude<Theme, 'dark' | 'iron'>
+type Variant = Exclude<Theme, 'dark' | 'iron' | 'auric' | 'obsidian'>
 
 const designs: Record<Variant, { head: string; visor: string; body: string; emblem: string; crest: string }> = {
   light: {
@@ -186,7 +187,7 @@ export function RobotVariant({ theme }: { theme: Variant }) {
         <HelmetDetail theme={theme} />
         <path d={design.visor} fill="url(#robot-glass)" stroke="var(--robot-edge)" strokeWidth="3" />
         <g className="robot-eye-track">
-          <g className="robot-eyes" fill="var(--robot-light)">
+          <RobotBlinkEyes fill="var(--robot-light)">
             {theme === 'terracotta' ? <>
               <circle cx="142" cy="122" r="7" /><circle cx="208" cy="122" r="7" />
             </> : theme === 'nebula' ? <>
@@ -201,7 +202,7 @@ export function RobotVariant({ theme }: { theme: Variant }) {
               <rect x="132" y="117" width="21" height="12" rx={theme === 'solar' || theme === 'nebula' ? 2 : 6} />
               <rect x="196" y="117" width="21" height="12" rx={theme === 'solar' || theme === 'nebula' ? 2 : 6} />
             </>}
-          </g>
+          </RobotBlinkEyes>
         </g>
         <path className="robot-mouth-rest" d="M163 142q12 7 24 0" stroke="var(--robot-light)" strokeWidth="2.5" strokeLinecap="round" />
         <g className="robot-speaking-mouth">
