@@ -31,15 +31,22 @@ export function ThemePicker({ theme, onChange }: { theme: Theme; onChange: (them
     </button>
     {open && <div id="theme-options" className="theme-options" aria-label="Color themes">
       <p>Color theme</p>
-      {themes.filter(option => option.id === 'auric' || option.id === 'obsidian').map(option => <button type="button" key={option.id} aria-pressed={theme === option.id} onClick={() => {
-        setOpen(false)
-        trigger.current?.focus()
-        if (option.id !== theme && trigger.current) onChange(option.id, trigger.current.getBoundingClientRect())
-      }}>
-        <span className="theme-swatch" style={{ background: option.color, borderColor: option.background }} />
-        <span>{option.name}</span>
-        {theme === option.id && <Icon name="check" size={17} />}
-      </button>)}
+      {themes.filter(option => option.id === 'auric' || option.id === 'obsidian').map(option => {
+        const swatches: Record<string, string> = {
+          auric: 'conic-gradient(from -45deg, #f7f8fc 0 120deg, #0a0b10 120deg 240deg, #f5be4f 240deg 360deg)',
+          obsidian: 'conic-gradient(from -45deg, #121318 0 120deg, #f7f5f0 120deg 240deg, #d49018 240deg 360deg)',
+        }
+        const swatch = swatches[option.id] ?? `conic-gradient(from -45deg, ${option.color} 0 180deg, ${option.background} 180deg 360deg)`
+        return <button type="button" key={option.id} aria-pressed={theme === option.id} onClick={() => {
+          setOpen(false)
+          trigger.current?.focus()
+          if (option.id !== theme && trigger.current) onChange(option.id, trigger.current.getBoundingClientRect())
+        }}>
+          <span className="theme-swatch" style={{ background: swatch, borderColor: 'var(--line)' }} />
+          <span>{option.name}</span>
+          {theme === option.id && <Icon name="check" size={17} />}
+        </button>
+      })}
     </div>}
   </div>
 }
